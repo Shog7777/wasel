@@ -1,0 +1,56 @@
+{% extends "admin/base.html" %}
+{% block title %}اقتراحات الوكيل{% endblock %}
+{% block main %}
+<header class="desk-head">
+  <div>
+    <h1>اقتراحات الوكيل</h1>
+    <p class="muted small">وكيل العمليات يراجع الشحنات المتأخرة أو المتوقفة أو اللي تعذّر تسليمها، ويقترح الخطوة ويكتب رسالة العميل. ما ينرسل شي إلا بعد موافقتك.</p>
+  </div>
+  <form method="post" action="/admin/agents/scan">
+    <button class="btn signal" {% if state.running %}disabled{% endif %} id="scan-btn">{% if state.running %}يفحص الحين…{% else %}افحص الشحنات ({{ candidates }}){% endif %}</button>
+  </form>
+</header>
+{% if state.error %}<p class="error">آخر فحص ما كمل: {{ state.error }}. جرّب مرة ثانية بعد شوي.</p>{% endif %}
+<nav class="tabs" aria-label="الاقتراحات">
+  <a href="/admin/agents" {% if show == 'pending' %}aria-current="page"{% endif %}>تنتظر قرارك</a>
+  <a href="/admin/agents?show=done" {% if show != 'pending' %}aria-current="page"{% endif %}>السابقة</a>
+</nav>
+{% if rows %}
+<div class="proposals">
+  {% for a, msg in rows %}
+  <article class="panel proposal">
+    <header>
+      <a href="/admin/shipments/{{ a.shipment.tracking_number }}"><bdi dir="ltr" class="code">{{ a.shipment.tracking_number }}</bdi></a>
+      {% set st = a.shipment.status %}{% include "admin/_chip.html" %}
+      <span class="muted small">{{ a.shipment.origin_city }} ← {{ a.shipment.destination_city }}</span>
+    </header>
+    <p class="act act-{{ a.action }}">{{ actions[a.action] }}{% if msg.days %} (بعد {{ msg.days }} {{ 'يوم' if msg.days > 2 else 'يومين' if msg.days == 2 else 'يوم' }}){% endif %}</p>
+    <p class="why">{{ a.reason }}</p>
+    {% if a.status == 'pending' %}
+      {% if msg.subject %}
+      <form method="post" action="/admin/agents/{{ a.id }}/approve" class="stack">
+        <label>عنوان الرسالة<input name="subject" value="{{ msg.subject }}"></label>
+        <label>نص الرسالة للعميل<textarea name="text" rows="3">{{ msg.text }}</textarea></label>
+        <div class="actions"><button class="btn">وافق وأرسل</button>
+          <button class="btn ghost" formaction="/admin/agents/{{ a.id }}/reject">ارفض</button></div>
+      </form>
+      {% else %}
+      <form method="post" action="/admin/agents/{{ a.id }}/approve" class="actions">
+        <button class="btn">تم، أخذنا الإجراء</button><button class="btn ghost" formaction="/admin/agents/{{ a.id }}/reject">ارفض</button>
+      </form>
+      {% endif %}
+    {% else %}
+      <p class="small {{ 'ok' if a.status == 'approved' else 'muted' }}">{{ 'تمت الموافقة' if a.status == 'approved' else 'مرفوض' }}، {{ fmt_dt(a.created_at) }}</p>
+    {% endif %}
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<p class="empty">{% if show == 'pending' %}ما فيه اقتراحات تنتظرك. اضغط "افحص الشحنات" ويراجعها الوكيل.{% else %}ما فيه اقتراحات سابقة.{% endif %}</p>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if state.running %}<script>
+(function poll(){ setTimeout(async () => { const d = await (await fetch("/admin/api/agents/state")).json(); if (d.running) poll(); else location.href = "/admin/agents?msg=" + encodeURIComponent(d.error ? "ما كمل الفحص" : "خلص الفحص: " + d.made + " اقتراح جديد"); }, 2500); })();
+</script>{% endif %}
+{% endblock %}

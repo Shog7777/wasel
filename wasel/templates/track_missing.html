@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}رقم غير موجود: {{ company }}{% endblock %}
+{% block main %}
+<section class="hero narrow">
+  <div class="hero-copy">
+    <h1>ما لقينا هذا الرقم</h1>
+    <p>ما عندنا شحنة بالرقم <bdi dir="ltr" class="code">{{ number or '—' }}</bdi>. تأكد من الرقم في رسالة الشحن، وتأكد إنه يبدأ بـ WS وبعده 8 أرقام.</p>
+  </div>
+  {% include "_waybill_input.html" %}
+</section>
+{% endblock %}

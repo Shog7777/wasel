@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% set step = journey_step(s.status) %}
+{% set trouble = s.status in ('failed_attempt', 'returned') %}
+{% block title %}{{ s.tracking_number }}: {{ label(s.status) }}{% endblock %}
+{% block main %}
+<section class="result">
+
+  <div class="status-block">
+    <h1 id="st" class="status-now {{ 'is-done' if s.status == 'delivered' else 'is-trouble' if trouble or late else '' }}">{{ label(s.status) }}</h1>
+    <p class="status-sub">
+      {% if s.status == 'delivered' %}استلمتها {{ fmt_dt(s.delivered_at) }}.
+      {% elif s.status == 'returned' %}رجعت الشحنة للمرسل بعد تعذّر التسليم. تواصل معنا إذا تبغى نعيد إرسالها.
+      {% elif s.status == 'failed_attempt' %}حاول المندوب يسلّمها وما قدر. بنعيد المحاولة، وتقدر تكلمنا لو تبغى وقت ثاني.
+      {% elif late %}تأخرت عن موعدها المتوقع ({{ fmt_date(s.expected_delivery) }}). نتابعها الحين، ويوصلك بريد بأي تحديث.
+      {% else %}آخر تحديث {{ ago(s.updated_at) }}{% set loc = s.events[-1].location %}{% if loc %}، {{ loc if loc.startswith('بين') else 'في ' ~ loc }}{% endif %}.
+      {% endif %}
+    </p>
+
+    <div class="route {{ 'trouble' if trouble or late else '' }}" style="--step: {{ step }}; --steps: {{ JOURNEY|length - 1 }}" role="img"
+         aria-label="المرحلة {{ step + 1 }} من {{ JOURNEY|length }}: {{ label(s.status) }}">
+      <div class="route-line"><span class="route-fill"></span><span class="truck" aria-hidden="true"></span></div>
+      <ol>
+        {% for st in JOURNEY %}
+        <li class="{{ 'past' if loop.index0 < step else 'now' if loop.index0 == step else '' }}">{{ label(st) }}</li>
+        {% endfor %}
+      </ol>
+    </div>
+
+    <button type="button" class="ask" data-open-chat data-tracking="{{ s.tracking_number }}">عندك سؤال عن الشحنة؟ اسأل المساعد</button>
+  </div>
+
+  <div class="side-col">
+    <article class="waybill shown" aria-label="بوليصة الشحن">
+      <div class="wb-top">
+        <span class="wb-title">بوليصة الشحن</span>
+        <bdi dir="ltr" class="code">{{ s.tracking_number }}</bdi>
+      </div>
+      <div class="wb-cities">
+        <div><span class="wb-label">من</span><strong>{{ s.origin_city }}</strong></div>
+        <svg class="wb-arrow" viewBox="0 0 60 12" aria-hidden="true"><path d="M58 6H4m0 0 6-5M4 6l6 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <div><span class="wb-label">إلى</span><strong>{{ s.destination_city }}</strong></div>
+      </div>
+      <div class="wb-grid">
+        <div><span class="wb-label">المحتوى</span>{{ s.description or '—' }}</div>
+        <div><span class="wb-label">الوزن</span>{{ '%g' % s.weight_kg }} كجم</div>
+        <div><span class="wb-label">{% if s.status == 'delivered' %}وصلت{% else %}الموعد المتوقع{% endif %}</span>
+          {% if s.status == 'delivered' %}{{ fmt_date(s.delivered_at, True) }}{% else %}{{ fmt_date(s.expected_delivery, True) }}{% endif %}</div>
+      </div>
+      <div class="wb-bars" aria-hidden="true">{% for x, w in bars(s.tracking_number) %}<i style="inset-inline-start:{{ x }}%;width:{{ w }}%"></i>{% endfor %}</div>
+    </article>
+
+    <section class="history" aria-labelledby="hist">
+      <h2 id="hist">سجل الشحنة</h2>
+      <ol class="timeline">
+        {% for e in events %}
+        <li class="{{ 'latest' if loop.first else '' }}">
+          <time datetime="{{ e.created_at.isoformat() }}Z"><span>{{ fmt_date(e.created_at, True) }}</span>{{ fmt_time(e.created_at) }}</time>
+          <div><strong>{{ label(e.status) }}</strong>{% if e.location %}<span>{{ e.location }}</span>{% endif %}{% if e.note %}<p>{{ e.note }}</p>{% endif %}</div>
+        </li>
+        {% endfor %}
+      </ol>
+    </section>
+  </div>
+</section>
+{% endblock %}

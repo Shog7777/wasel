@@ -1,0 +1,22 @@
+{% extends "admin/base.html" %}
+{% block title %}العملاء{% endblock %}
+{% block main %}
+<header class="desk-head"><h1>العملاء</h1></header>
+<form class="filters" method="get">
+  <label class="grow"><span class="sr">ابحث</span><input type="search" name="q" value="{{ q }}" placeholder="الاسم، البريد أو المدينة"></label>
+  <button class="btn ghost">ابحث</button>
+</form>
+<p class="muted small">{{ rows|length }} عميل، منهم {{ rows|selectattr('marketing_opt_in')|list|length }} موافق على العروض</p>
+<div class="table-wrap">
+<table class="table">
+  <thead><tr><th>الاسم</th><th>البريد</th><th>المدينة</th><th>الشحنات</th><th>العروض بالبريد</th></tr></thead>
+  <tbody>
+  {% for c in rows %}
+  <tr><td>{{ c.name }}</td><td dir="ltr" class="ltr-cell">{{ c.email }}</td><td>{{ c.city }}</td>
+    <td>{% for s in c.shipments[-3:] %}<a href="/admin/shipments/{{ s.tracking_number }}"><bdi dir="ltr" class="code">{{ s.tracking_number }}</bdi></a> {% endfor %}{% if c.shipments|length > 3 %}<span class="muted">و{{ c.shipments|length - 3 }} غيرها</span>{% endif %}</td>
+    <td>{{ 'موافق' if c.marketing_opt_in else '—' }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

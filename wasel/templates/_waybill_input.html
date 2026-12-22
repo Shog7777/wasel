@@ -1,0 +1,14 @@
+<form class="waybill entry" action="/track" method="get" role="search">
+  <div class="wb-top">
+    <span class="wb-title">بوليصة الشحن</span>
+    <span class="wb-route" aria-hidden="true"><i></i><i></i><i></i></span>
+  </div>
+  <label for="number" class="wb-label">رقم التتبّع</label>
+  <div class="wb-field">
+    <input id="number" name="number" dir="ltr" inputmode="text" autocomplete="off" spellcheck="false"
+           placeholder="WS00000000" value="{{ number or '' }}" required>
+    <button type="submit">تتبّع</button>
+  </div>
+  <p class="wb-hint">تجده في رسالة الشحن أو على الملصق. يبدأ بـ WS.</p>
+  <div class="wb-bars" aria-hidden="true">{% for x, w in bars('WS20261222') %}<i style="inset-inline-start:{{ x }}%;width:{{ w }}%"></i>{% endfor %}</div>
+</form>

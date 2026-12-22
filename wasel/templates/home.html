@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ company }}: تتبّع شحنتك{% endblock %}
+{% block main %}
+<section class="hero" id="track">
+  <div class="hero-copy">
+    <h1>وين وصلت شحنتك؟</h1>
+    <p>اكتب رقم التتبّع وتشوف مكان شحنتك الآن، وكل محطة مرّت فيها، ومتى توصلك.</p>
+  </div>
+  {% include "_waybill_input.html" %}
+</section>
+
+<section class="how" aria-labelledby="how-title">
+  <h2 id="how-title">رحلة الشحنة عندنا</h2>
+  <ol class="stops">
+    {% for st in JOURNEY %}
+    <li><span class="dot" aria-hidden="true"></span><strong>{{ label(st) }}</strong>
+      <span>{{ {'created':'نسجّل الشحنة ونعطيك رقم التتبّع.','picked_up':'يستلمها المندوب من المرسل.','in_transit':'تتحرك بين المدن ومراكز الفرز.','out_for_delivery':'مع المندوب في طريقها لك.','delivered':'وصلت ليدك.'}[st] }}</span></li>
+    {% endfor %}
+  </ol>
+  <p class="how-note">مع كل محطة يوصلك بريد بالتحديث. وإذا عندك سؤال، المساعد يرد عليك فورًا، ولو احتجت موظف نحوّلك له.</p>
+</section>
+{% endblock %}

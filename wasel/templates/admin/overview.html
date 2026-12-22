@@ -1,0 +1,44 @@
+{% extends "admin/base.html" %}
+{% block title %}نظرة عامة{% endblock %}
+{% block main %}
+<header class="desk-head">
+  <h1>نظرة عامة</h1>
+  <a class="btn" href="/admin/shipments/new">شحنة جديدة</a>
+</header>
+
+<section aria-labelledby="flow-t">
+  <h2 id="flow-t" class="sub">الشحنات الجارية حسب المرحلة <span class="muted">({{ active }} شحنة)</span></h2>
+  <ol class="flow">
+    {% for st in stages %}
+    <li class="{{ 'warn' if st == 'failed_attempt' else '' }}"><a href="/admin/shipments?status={{ st }}"><b>{{ counts.get(st, 0) }}</b><span>{{ label(st) }}</span></a></li>
+    {% endfor %}
+  </ol>
+  <p class="muted small">وصل منها {{ delivered }} من أصل {{ total }} شحنة مسجّلة.</p>
+</section>
+
+{% if pending %}<a class="callout" href="/admin/agents"><strong>{{ pending }} اقتراح من وكيل العمليات ينتظر قرارك</strong><span>راجعها ووافق على رسائل العملاء أو ارفضها.</span></a>{% endif %}
+
+<div class="two">
+  <section aria-labelledby="late-t">
+    <h2 id="late-t" class="sub">متأخرة عن موعدها <span class="count {{ 'hot' if late else '' }}">{{ late|length }}</span></h2>
+    {% if late %}
+    <ul class="list">
+      {% for s in late[:8] %}
+      <li><a href="/admin/shipments/{{ s.tracking_number }}"><bdi dir="ltr" class="code">{{ s.tracking_number }}</bdi>
+        <span>{{ s.customer.name }}، إلى {{ s.destination_city }}</span>
+        <span class="late-by">كان موعدها {{ fmt_date(s.expected_delivery) }}</span></a></li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="empty">ما فيه شحنة متأخرة الحين.</p>{% endif %}
+  </section>
+  <section aria-labelledby="recent-t">
+    <h2 id="recent-t" class="sub">آخر التحديثات</h2>
+    <ul class="list">
+      {% for s in recent %}
+      <li><a href="/admin/shipments/{{ s.tracking_number }}"><bdi dir="ltr" class="code">{{ s.tracking_number }}</bdi>
+        {% set st = s.status %}{% include "admin/_chip.html" %}<span class="muted">{{ ago(s.updated_at) }}</span></a></li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,53 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ s.tracking_number }}{% endblock %}
+{% block main %}
+<header class="desk-head">
+  <div>
+    <p class="crumb"><a href="/admin/shipments">الشحنات</a></p>
+    <h1><bdi dir="ltr" class="code big">{{ s.tracking_number }}</bdi></h1>
+  </div>
+  <a class="btn ghost" href="/track/{{ s.tracking_number }}" target="_blank" rel="noopener">صفحة العميل</a>
+</header>
+
+<div class="detail">
+  <section class="panel" aria-labelledby="now-t">
+    <h2 id="now-t" class="sub">الحالة الآن</h2>
+    <p class="now-line">{% set st = s.status %}{% include "admin/_chip.html" %}
+      {% if late %}<span class="tag-late">متأخرة، كان موعدها {{ fmt_date(s.expected_delivery) }}</span>{% else %}<span class="muted">الموعد المتوقع {{ fmt_date(s.expected_delivery, True) }}</span>{% endif %}</p>
+    {% if next_steps %}
+    <form method="post" action="/admin/shipments/{{ s.tracking_number }}/status" class="stack">
+      <fieldset class="choices"><legend>انقلها إلى</legend>
+        {% for st in next_steps %}<label><input type="radio" name="status" value="{{ st }}" required {% if loop.first %}checked{% endif %}> {{ label(st) }}</label>{% endfor %}
+      </fieldset>
+      <label>الموقع<input name="location" placeholder="{{ s.destination_city }}"></label>
+      <label>ملاحظة للعميل (اختيارية)<input name="note"></label>
+      <button class="btn">حدّث الحالة</button>
+      <p class="muted small">يوصل العميل بريد بالتحديث على {{ s.customer.email }}.</p>
+    </form>
+    {% else %}<p class="muted">الشحنة انتهت رحلتها، ما فيه حالة بعدها.</p>{% endif %}
+  </section>
+
+  <section class="panel" aria-labelledby="info-t">
+    <h2 id="info-t" class="sub">التفاصيل</h2>
+    <dl class="facts">
+      <dt>العميل</dt><dd>{{ s.customer.name }}</dd>
+      <dt>البريد</dt><dd dir="ltr">{{ s.customer.email }}</dd>
+      <dt>الجوال</dt><dd dir="ltr">{{ s.customer.phone or '—' }}</dd>
+      <dt>المسار</dt><dd>{{ s.origin_city }} ← {{ s.destination_city }}</dd>
+      <dt>المحتوى</dt><dd>{{ s.description or '—' }}، {{ '%g' % s.weight_kg }} كجم</dd>
+      <dt>أُنشئت</dt><dd>{{ fmt_dt(s.created_at) }}</dd>
+    </dl>
+  </section>
+
+  <section class="panel wide" aria-labelledby="log-t">
+    <h2 id="log-t" class="sub">السجل</h2>
+    <ol class="timeline compact">
+      {% for e in events %}
+      <li class="{{ 'latest' if loop.first else '' }}"><time><span>{{ fmt_date(e.created_at) }}</span>{{ fmt_time(e.created_at) }}</time>
+        <div><strong>{{ label(e.status) }}</strong>{% if e.location %}<span>{{ e.location }}</span>{% endif %}{% if e.note %}<p>{{ e.note }}</p>{% endif %}</div></li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% for part in extra %}{{ part|safe }}{% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "admin/base.html" %}
+{% block title %}شحنة جديدة{% endblock %}
+{% block main %}
+<header class="desk-head"><h1>شحنة جديدة</h1></header>
+<form method="post" class="form-grid">
+  {% if error %}<p class="error span" role="alert">{{ error }}</p>{% endif %}
+  <fieldset><legend>العميل</legend>
+    <label>الاسم<input name="name" value="{{ form.name }}" required></label>
+    <label>البريد<input name="email" type="email" dir="ltr" value="{{ form.email }}" required></label>
+    <label>الجوال<input name="phone" dir="ltr" value="{{ form.phone }}" placeholder="05xxxxxxxx"></label>
+    <label class="check"><input type="checkbox" name="marketing" value="1"> يوافق على استقبال العروض بالبريد</label>
+  </fieldset>
+  <fieldset><legend>الشحنة</legend>
+    <label>من مدينة<input name="origin" value="{{ form.origin }}" required></label>
+    <label>إلى مدينة<input name="destination" value="{{ form.destination }}" required></label>
+    <label>المحتوى<input name="description" value="{{ form.description }}"></label>
+    <div class="row">
+      <label>الوزن (كجم)<input name="weight" type="number" step="0.1" min="0.1" value="{{ form.weight or 1 }}"></label>
+      <label>مدة التوصيل (أيام)<input name="days" type="number" min="1" max="30" value="{{ form.days or 3 }}"></label>
+    </div>
+  </fieldset>
+  <div class="span actions"><button class="btn">أنشئ الشحنة</button><a href="/admin/shipments" class="linklike">إلغاء</a></div>
+</form>
+{% endblock %}

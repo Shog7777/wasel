@@ -1,0 +1,31 @@
+{% extends "admin/base.html" %}
+{% block title %}البريد المرسل{% endblock %}
+{% block main %}
+<header class="desk-head"><h1>البريد المرسل</h1></header>
+{% if backend != 'smtp' %}
+<p class="note">الإرسال الفعلي متوقف، فالرسائل تنحفظ هنا بس. تقدر تشغّله من إعدادات SMTP في ملف الإعدادات.</p>
+{% endif %}
+<nav class="tabs" aria-label="نوع الرسالة">
+  {% for key, text in [('', 'الكل'), ('status', 'تحديثات الشحنات'), ('delay', 'من وكيل العمليات'), ('campaign', 'الحملات')] %}
+  <a href="/admin/emails{{ '?kind=' ~ key if key else '' }}" {% if kind == key %}aria-current="page"{% endif %}>{{ text }}</a>
+  {% endfor %}
+</nav>
+{% if rows %}
+<div class="table-wrap">
+<table class="table">
+  <thead><tr><th>العنوان</th><th>إلى</th><th>النوع</th><th>الحالة</th><th>الوقت</th></tr></thead>
+  <tbody>
+  {% for m in rows %}
+  <tr>
+    <td><a href="/admin/emails/{{ m.id }}">{{ m.subject }}</a></td>
+    <td dir="ltr" class="ltr-cell">{{ m.to }}</td>
+    <td>{{ {'status':'تحديث شحنة','delay':'من وكيل العمليات','campaign':'حملة'}[m.kind] }}</td>
+    <td>{% if m.state == 'sent' %}<span class="chip s-delivered">انرسل</span>{% elif m.state == 'failed' %}<span class="chip s-failed_attempt" title="{{ m.error }}">فشل</span>{% else %}<span class="chip">محفوظ</span>{% endif %}</td>
+    <td class="muted">{{ ago(m.created_at) }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}<p class="empty">ما انرسل بريد لسه. حدّث حالة أي شحنة ويطلع تحديثها هنا.</p>{% endif %}
+{% endblock %}

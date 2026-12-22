@@ -1,0 +1,13 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ m.subject }}{% endblock %}
+{% block main %}
+<header class="desk-head">
+  <div><p class="crumb"><a href="/admin/emails">البريد المرسل</a></p><h1>{{ m.subject }}</h1></div>
+</header>
+<dl class="facts mail-facts">
+  <dt>إلى</dt><dd dir="ltr">{{ m.to }}</dd>
+  <dt>الوقت</dt><dd>{{ fmt_dt(m.created_at) }}</dd>
+  <dt>الحالة</dt><dd>{{ {'sent':'انرسل','failed':'فشل الإرسال: ' ~ m.error,'saved':'محفوظ فقط، الإرسال الفعلي متوقف'}[m.state] }}</dd>
+</dl>
+<iframe class="mail-frame" title="نص الرسالة" sandbox srcdoc="{{ m.html }}"></iframe>
+{% endblock %}

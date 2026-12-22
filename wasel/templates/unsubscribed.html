@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}إلغاء الاشتراك: {{ company }}{% endblock %}
+{% block main %}
+<section class="hero narrow single">
+  <div class="hero-copy">
+    {% if ok %}
+    <h1>ألغينا اشتراكك</h1>
+    <p>ما راح توصلك عروض منا بعد اليوم. تحديثات شحناتك بتوصلك عادي، لأنها عن طلباتك أنت.</p>
+    {% else %}
+    <h1>الرابط غير صالح</h1>
+    <p>ما لقينا اشتراكًا بهذا الرابط. افتح آخر رسالة عروض وصلتك واضغط "إلغاء الاشتراك" منها.</p>
+    {% endif %}
+    <p><a href="/">ارجع للصفحة الرئيسية</a></p>
+  </div>
+</section>
+{% endblock %}

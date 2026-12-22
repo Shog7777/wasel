@@ -1,0 +1,40 @@
+{% extends "admin/base.html" %}
+{% block title %}الشحنات{% endblock %}
+{% block main %}
+<header class="desk-head">
+  <h1>الشحنات</h1>
+  <a class="btn" href="/admin/shipments/new">شحنة جديدة</a>
+</header>
+<form class="filters" method="get">
+  <label class="grow"><span class="sr">ابحث</span><input type="search" name="q" value="{{ q }}" placeholder="رقم التتبّع، اسم العميل، بريده أو المدينة"></label>
+  <label><span class="sr">الحالة</span>
+    <select name="status">
+      <option value="">كل الحالات</option>
+      {% for key in STATUSES %}<option value="{{ key }}" {% if key == status %}selected{% endif %}>{{ label(key) }}</option>{% endfor %}
+    </select></label>
+  <label class="check"><input type="checkbox" name="late" value="1" {% if late %}checked{% endif %}> المتأخرة فقط</label>
+  <button class="btn ghost">اعرض</button>
+</form>
+<p class="muted small">{{ rows|length }} شحنة</p>
+{% if rows %}
+<div class="table-wrap">
+<table class="table">
+  <thead><tr><th>رقم التتبّع</th><th>العميل</th><th>المسار</th><th>الحالة</th><th>الموعد المتوقع</th><th>آخر تحديث</th></tr></thead>
+  <tbody>
+  {% for s in rows %}
+  <tr>
+    <td><a href="/admin/shipments/{{ s.tracking_number }}"><bdi dir="ltr" class="code">{{ s.tracking_number }}</bdi></a></td>
+    <td>{{ s.customer.name }}</td>
+    <td>{{ s.origin_city }} ← {{ s.destination_city }}</td>
+    <td>{% set st = s.status %}{% include "admin/_chip.html" %}</td>
+    <td class="{{ 'late' if is_late(s) else '' }}">{{ fmt_date(s.expected_delivery) }}{% if is_late(s) %} <span class="tag-late">متأخرة</span>{% endif %}</td>
+    <td class="muted">{{ ago(s.updated_at) }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="empty">ما فيه شحنات تطابق البحث. جرّب كلمة أقصر أو امسح الفلاتر.</p>
+{% endif %}
+{% endblock %}

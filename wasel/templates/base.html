@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+{% include "_head.html" %}
+<title>{% block title %}{{ company }}{% endblock %}</title>
+</head>
+<body class="public">
+<a class="skip" href="#main">انتقل للمحتوى</a>
+<header class="topbar">
+  {% include "_wordmark.html" %}
+  <nav aria-label="الرئيسية">
+    <a href="/#track">تتبّع شحنة</a>
+    <button type="button" class="linklike" data-open-chat>تحدث مع الدعم</button>
+    <a href="/admin" class="quiet">دخول الموظفين</a>
+  </nav>
+</header>
+<main id="main">{% block main %}{% endblock %}</main>
+<footer class="foot">
+  <span>{{ company }}</span>
+  <span>نوصل شحنتك داخل المملكة، وتتابعها خطوة بخطوة.</span>
+</footer>
+{% block chat %}{% include "_chat.html" %}{% endblock %}
+{% block scripts %}{% endblock %}
+</body>
+</html>

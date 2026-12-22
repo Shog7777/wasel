@@ -1,0 +1,19 @@
+<div class="chat" id="chat" hidden>
+  <div class="chat-box" role="dialog" aria-modal="false" aria-labelledby="chat-title">
+    <header class="chat-head">
+      <div><strong id="chat-title">خدمة العملاء</strong><span id="chat-who">المساعد الذكي</span></div>
+      <button type="button" class="chat-x" data-close-chat aria-label="أغلق المحادثة">×</button>
+    </header>
+    <ol class="thread" id="chat-thread" aria-live="polite"></ol>
+    <form class="composer" id="chat-form">
+      <label class="sr" for="chat-text">رسالتك</label>
+      <textarea id="chat-text" rows="1" maxlength="2000" required placeholder="اكتب سؤالك"></textarea>
+      <button class="send" aria-label="أرسل"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5m0 0 6-6m-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </form>
+    <button type="button" class="human" id="chat-human">كلّم موظف</button>
+  </div>
+</div>
+<button type="button" class="chat-fab" data-open-chat aria-label="افتح محادثة الدعم">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>اسأل المساعد</span>
+</button>
+<script src="/static/chat.js?v=1" defer></script>

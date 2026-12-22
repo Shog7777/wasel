@@ -1,0 +1,36 @@
+{% extends "admin/base.html" %}
+{% block title %}محادثة {{ c.id }}{% endblock %}
+{% block main %}
+<header class="desk-head">
+  <div><p class="crumb"><a href="/admin/inbox">محادثات العملاء</a></p>
+    <h1>محادثة {% if c.tracking_number %}عن <bdi dir="ltr" class="code">{{ c.tracking_number }}</bdi>{% else %}بدون رقم شحنة{% endif %}</h1></div>
+  {% if c.status != 'closed' %}<form method="post" action="/admin/inbox/{{ c.id }}/close"><button class="btn ghost">أغلق المحادثة</button></form>{% endif %}
+</header>
+<div class="chat-desk">
+  <section class="panel chat-panel" aria-label="المحادثة">
+    {% if c.handoff_reason %}<p class="note">سبب التحويل: {{ c.handoff_reason }}</p>{% endif %}
+    <ol class="thread" id="thread" data-conv="{{ c.id }}" data-staff="1" aria-live="polite">
+      {% for m in c.messages %}
+      <li class="m m-{{ m.role }}" data-id="{{ m.id }}"><span class="who">{{ {'customer':'العميل','ai':'المساعد','staff':'أنت','system':''}[m.role] }}</span><p>{{ m.text }}</p><time>{{ fmt_time(m.created_at) }}</time></li>
+      {% endfor %}
+    </ol>
+    <form class="composer" id="staff-form">
+      <label class="sr" for="staff-text">ردك</label>
+      <textarea id="staff-text" rows="2" required placeholder="اكتب ردك للعميل"></textarea>
+      <button class="btn">أرسل</button>
+    </form>
+  </section>
+  <aside class="panel">
+    <h2 class="sub">الشحنة</h2>
+    {% if s %}
+    <p>{% set st = s.status %}{% include "admin/_chip.html" %}</p>
+    <dl class="facts">
+      <dt>العميل</dt><dd>{{ s.customer.name }}</dd>
+      <dt>المسار</dt><dd>{{ s.origin_city }} ← {{ s.destination_city }}</dd>
+      <dt>الموعد</dt><dd>{{ fmt_date(s.expected_delivery, True) }}</dd>
+    </dl>
+    <p><a href="/admin/shipments/{{ s.tracking_number }}">افتح الشحنة</a></p>
+    {% else %}<p class="muted">العميل ما ذكر رقم شحنة.</p>{% endif %}
+  </aside>
+</div>
+{% endblock %}

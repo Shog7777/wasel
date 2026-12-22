@@ -1,0 +1,24 @@
+{% extends "admin/base.html" %}
+{% block title %}محادثات العملاء{% endblock %}
+{% block main %}
+<header class="desk-head"><h1>محادثات العملاء</h1></header>
+<nav class="tabs" aria-label="المحادثات">
+  {% for key, text in [('open', 'تحتاج موظف'), ('ai', 'مع المساعد'), ('closed', 'مغلقة'), ('all', 'الكل')] %}
+  <a href="/admin/inbox?show={{ key }}" {% if show == key %}aria-current="page"{% endif %}>{{ text }}</a>
+  {% endfor %}
+</nav>
+{% if rows %}
+<ul class="list convs">
+  {% for c in rows %}
+  {% set last = c.messages[-1] %}
+  <li><a href="/admin/inbox/{{ c.id }}">
+    <span class="conv-state st-{{ c.status }}">{{ {'waiting':'ينتظر موظف','human':'مع موظف','ai':'مع المساعد','closed':'مغلقة'}[c.status] }}</span>
+    <span class="conv-main"><strong>{% if c.tracking_number %}<bdi dir="ltr" class="code">{{ c.tracking_number }}</bdi>{% else %}بدون رقم شحنة{% endif %}</strong>
+      <span class="muted">{{ c.handoff_reason if c.status == 'waiting' and c.handoff_reason else last.text[:90] }}</span></span>
+    <span class="muted">{{ ago(c.updated_at) }}</span></a></li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">{% if show == 'open' %}ما فيه عميل ينتظر موظف الحين. المساعد يرد على الباقي.{% else %}ما فيه محادثات هنا.{% endif %}</p>
+{% endif %}
+{% endblock %}
