@@ -2,6 +2,8 @@
 
 A shipment tracking platform with five AI agents. Customers track their shipment, choose how it is delivered (a new day and time, a new address, or a pickup point), book a new shipment with a live price, and chat with an assistant that answers from real data, makes delivery changes in the chat, and hands the chat to a person when it should. Staff manage shipments and deliveries, reply to customers, send emails, and approve what the operations agent suggests.
 
+**Live demo:** [wasel-qyot.onrender.com](https://wasel-qyot.onrender.com). Sample data; press «جرّب لوحة الموظفين» on the staff login to see the dashboard. No real emails are sent. The first visit after a quiet spell takes about a minute while the free server wakes up.
+
 It is a generic product, not built for one company: the company name, policies and email settings live in `.env` and `data/policies/`.
 
 ![Tracking page](docs/tracking.png)
@@ -121,7 +123,7 @@ On an `https://` `SITE_URL` the app refuses to start with the example `SECRET_KE
 
 ## Deploy (free)
 
-`render.yaml` deploys the site on Render's free plan; the data lives in a free Postgres on [Neon](https://neon.tech). Set `DATABASE_URL`, `SITE_URL`, `LLM_API_KEY` and `ADMIN_PASSWORD` in Render. A `Dockerfile` is included for other hosts. The free Render plan sleeps after 15 minutes without visitors, so the first visit after that takes about a minute.
+`render.yaml` deploys the site on Render's free plan; the data lives in a free Postgres on [Neon](https://neon.tech). Set `DATABASE_URL`, `SITE_URL`, `LLM_API_KEY` and `ADMIN_PASSWORD` in Render. The live demo runs this way, with Groq (`openai/gpt-oss-20b`) as the model. A `Dockerfile` is included for other hosts. The free Render plan sleeps after 15 minutes without visitors, so the first visit after that takes about a minute.
 
 ## Screenshots
 

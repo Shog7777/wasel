@@ -1,4 +1,4 @@
-// Customer support chat: one conversation per browser tab, kept in sessionStorage.
+// Customer support chat: one conversation per browser tab and shipment, kept in sessionStorage.
 (() => {
   const box = document.getElementById("chat");
   if (!box) return;
@@ -9,6 +9,7 @@
   const humanBtn = document.getElementById("chat-human");
   const fab = document.querySelector(".chat-fab");
   let token = sessionStorage.getItem("wasel-chat");
+  const chatFor = sessionStorage.getItem("wasel-chat-for") || "";
   let lastId = 0, status = "ai", timer = null, busy = false, opener = null;
   const names = { customer: "", ai: "المساعد", staff: "موظف خدمة العملاء", system: "" };
 
@@ -40,12 +41,15 @@
     return r.json();
   }
   async function ensure(tracking) {
+    tracking = tracking || "";
+    // A chat that began about another shipment stays with it: this page starts its own.
+    if (token && tracking && tracking !== chatFor) token = null;
     if (token) {
       try { const d = await api(`/api/chat/${token}?after=0`); d.messages.forEach(add); setStatus(d.status); return; }
       catch { token = null; }
     }
     const d = await api("/api/chat", { tracking_number: tracking || "" });
-    token = d.token; sessionStorage.setItem("wasel-chat", token);
+    token = d.token; sessionStorage.setItem("wasel-chat", token); sessionStorage.setItem("wasel-chat-for", tracking);
     d.messages.forEach(add); setStatus(d.status);
   }
   async function poll() {
@@ -56,7 +60,8 @@
     opener = e && e.currentTarget;
     box.hidden = false; fab.hidden = true;
     text.focus();
-    if (!lastId) { try { await ensure(opener && opener.dataset.tracking); } catch { add({ role: "system", text: "ما قدرنا نفتح المحادثة. تأكد من اتصالك وجرّب مرة ثانية." }); } }
+    if (!lastId) { try { const page = document.querySelector("[data-tracking]");
+      await ensure((opener && opener.dataset.tracking) || (page && page.dataset.tracking)); } catch { add({ role: "system", text: "ما قدرنا نفتح المحادثة. تأكد من اتصالك وجرّب مرة ثانية." }); } }
   }
   function close() { box.hidden = true; fab.hidden = false; (opener || fab).focus(); }
 
