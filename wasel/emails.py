@@ -52,10 +52,12 @@ def default_status_text(s: Shipment, event: ShipmentEvent) -> tuple[str, str]:
     name = s.customer.name.split()[0]
     where = f" ({event.location})" if event.location else ""
     lines = {
+        "created": f"أهلًا {name}، عندك شحنة جاية من {s.origin_city}. تابعها من صفحة التتبّع، وتقدر تختار يوم التوصيل ووقته أو تستلمها من نقطة استلام.",
         "picked_up": f"أهلًا {name}، استلمنا شحنتك من المرسل في {s.origin_city}، وبدأت رحلتها لك.",
         "in_transit": f"أهلًا {name}، شحنتك في الطريق إلى {s.destination_city}{where}.",
         "at_hub": f"أهلًا {name}، وصلت شحنتك مركز الفرز{where}، وقريب تخرج لك.",
         "out_for_delivery": f"أهلًا {name}، شحنتك مع المندوب الحين وفي طريقها لك. خلك قريب من جوالك.",
+        "at_pickup_point": f"أهلًا {name}، شحنتك جاهزة في {s.pickup_point.name if s.pickup_point else 'نقطة الاستلام'}. تقدر تستلمها خلال 5 أيام.",
         "delivered": f"أهلًا {name}، تم تسليم شحنتك. نتمنى إنها وصلتك بالسلامة.",
         "failed_attempt": f"أهلًا {name}، حاول المندوب يسلّمك الشحنة وما قدر. بنعيد المحاولة، ولو تبغى وقت ثاني رد على المساعد في صفحة التتبّع.",
         "returned": f"أهلًا {name}، رجعت شحنتك للمرسل بعد تعذّر التسليم. تواصل معنا إذا تبغى نعيد إرسالها.",
@@ -75,6 +77,7 @@ def status_email(db: Session, s: Shipment, event: ShipmentEvent) -> tuple[str, s
             pass
     body = (paragraphs(intro) +
             (f'<p style="margin:0 0 14px;color:#47606F">ملاحظة: {esc(event.note)}</p>' if event.note else "") +
+            (pin_block(s) if event.status in ("out_for_delivery", "at_pickup_point") else "") +
             f'<p style="margin:0 0 6px;color:#7B8F9B;font-size:13px">رقم التتبّع</p>'
             f'<p style="margin:0 0 20px;font-size:20px;letter-spacing:2px;font-weight:bold" dir="ltr">{esc(s.tracking_number)}</p>'
             f'<p style="margin:0 0 20px">{button("تتبّع شحنتك", track_url(s))}</p>')
@@ -82,10 +85,15 @@ def status_email(db: Session, s: Shipment, event: ShipmentEvent) -> tuple[str, s
     return subject, layout(subject, body, esc(footer))
 
 
+def pin_block(s: Shipment) -> str:
+    return ('<p style="margin:0 0 6px;color:#7B8F9B;font-size:13px">رمز التسليم: عطه للمندوب أو أدخله في نقطة الاستلام، ولا تعطيه أحد قبل ما تستلم</p>'
+            f'<p style="margin:0 0 20px;font-size:26px;letter-spacing:8px;font-weight:bold;color:#F2601E" dir="ltr">{esc(s.pin)}</p>')
+
+
 def deliver(db: Session, to: str, subject: str, html_body: str, kind: str, shipment_id=None, campaign_id=None,
             headers: dict | None = None) -> EmailLog:
-    log = EmailLog(to=to, subject=subject, html=html_body, kind=kind, shipment_id=shipment_id, campaign_id=campaign_id)
-    if settings.email_backend == "smtp" and settings.smtp_host:
+    log = EmailLog(to=to[:200], subject=subject[:200], html=html_body, kind=kind, shipment_id=shipment_id, campaign_id=campaign_id)
+    if settings.email_backend == "smtp" and settings.smtp_host and not settings.demo_mode:  # a demo never sends real mail
         try:
             msg = EmailMessage()
             msg["Subject"] = subject
@@ -138,7 +146,7 @@ def campaign_email(c: Customer, subject: str, body: str) -> str:
 
 
 def send_campaign(db: Session, subject: str, body: str, choice: str = "all") -> Campaign:
-    campaign = Campaign(subject=subject.strip(), body=body.strip(), audience=choice)
+    campaign = Campaign(subject=subject.strip()[:200], body=body.strip(), audience=choice[:80])
     db.add(campaign)
     db.flush()
     for c in audience(db, choice):
@@ -155,3 +163,36 @@ def unsubscribe(db: Session, token: str) -> Customer | None:
         c.marketing_opt_in = False
         db.flush()
     return c
+
+
+# ---------- delivery changes and bookings ----------
+from . import options  # noqa: E402
+
+
+def on_delivery_change(db: Session, s: Shipment, change):
+    name = s.customer.name.split()[0]
+    subject = f"تم تحديث التوصيل: شحنتك {s.tracking_number}"
+    body = (paragraphs(f"أهلًا {name}، سجّلنا طلبك:\n{change.summary}.\nإذا ما طلبت هذا التغيير، كلّمنا من صفحة التتبّع.")
+            + f'<p style="margin:0 0 20px">{button("تتبّع شحنتك", track_url(s))}</p>')
+    deliver(db, s.customer.email, subject, layout(subject, body, esc("وصلك هذا البريد لأن عندك شحنة معنا.")),
+            "status", shipment_id=s.id)
+
+
+options.listeners.append(on_delivery_change)
+
+
+def booking_received(db: Session, b) -> EmailLog:
+    subject = f"وصلنا طلب الشحن رقم {b.id}"
+    body = paragraphs(f"أهلًا {b.sender_name.split()[0]}، وصلنا طلبك لشحن {b.description or 'شحنة'} من {b.origin_city} إلى "
+                      f"{b.destination_city}.\nالسعر {b.price:g} ريال. بنراجع الطلب ونرسل لك رقم التتبّع، والمندوب يمر يستلمها من عنوانك.")
+    return deliver(db, b.sender_email, subject, layout(subject, body), "status")
+
+
+def booking_accepted(db: Session, b, s: Shipment) -> EmailLog:
+    subject = f"تم قبول طلبك: رقم التتبّع {s.tracking_number}"
+    body = (paragraphs(f"أهلًا {b.sender_name.split()[0]}، قبلنا طلب الشحن، والمندوب بيمر يستلمها من {b.pickup_address}.\n"
+                       f"أرسلنا رقم التتبّع للمستلم أيضًا، وبيوصله بريد مع كل تحديث.")
+            + f'<p style="margin:0 0 6px;color:#7B8F9B;font-size:13px">رقم التتبّع</p>'
+              f'<p style="margin:0 0 20px;font-size:20px;letter-spacing:2px;font-weight:bold" dir="ltr">{esc(s.tracking_number)}</p>'
+            + f'<p style="margin:0 0 20px">{button("تتبّع الشحنة", track_url(s))}</p>')
+    return deliver(db, b.sender_email, subject, layout(subject, body), "status", shipment_id=s.id)

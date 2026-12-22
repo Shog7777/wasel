@@ -1,0 +1,48 @@
+{% extends "admin/base.html" %}
+{% block title %}التسليم{% endblock %}
+{% block main %}
+<header class="desk-head"><div>
+  <h1>التسليم</h1>
+  <p class="muted small">الشحنات اللي مع المندوب أو تنتظر في نقاط الاستلام. التسليم يحتاج رمز العميل (4 أرقام)، وبدونه لازم تكتب السبب.</p>
+</div></header>
+{% if cities|length > 1 %}
+<nav class="tabs" aria-label="المدن">
+  <a href="/admin/deliveries" {% if not city %}aria-current="page"{% endif %}>الكل</a>
+  {% for c in cities %}<a href="/admin/deliveries?city={{ c|urlencode }}" {% if city == c %}aria-current="page"{% endif %}>{{ c }}</a>{% endfor %}
+</nav>
+{% endif %}
+{% if rows %}
+<ol class="run">
+  {% for s in rows %}
+  <li>
+    <div class="who">
+      <span><a href="/admin/shipments/{{ s.tracking_number }}"><bdi dir="ltr" class="code">{{ s.tracking_number }}</bdi></a> {% set st = s.status %}{% include "admin/_chip.html" %}
+        {% if s.cod_amount %}<span class="cod">تحصيل {{ '%g' % s.cod_amount }} ريال</span>{% endif %}</span>
+      <strong>{{ s.customer.name }} <span class="muted small" dir="ltr">{{ s.customer.phone }}</span></strong>
+      <span class="small">{{ s.destination_city }}: {{ current(s) }}</span>
+    </div>
+    <form method="post" action="/admin/shipments/{{ s.tracking_number }}/deliver">
+      <input type="hidden" name="back" value="/admin/deliveries{% if city %}?city={{ city|urlencode }}{% endif %}">
+      <label class="sr" for="pin-{{ s.id }}">رمز التسليم</label>
+      <input id="pin-{{ s.id }}" name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="الرمز" dir="ltr" autocomplete="off" required>
+      <button class="btn">سلّمت</button>
+    </form>
+    <details><summary>بدون رمز أو ما قدرنا نسلّم</summary>
+      <form method="post" action="/admin/shipments/{{ s.tracking_number }}/deliver">
+        <input type="hidden" name="back" value="/admin/deliveries">
+        <input name="note" minlength="5" maxlength="200" required placeholder="سبب التسليم بدون رمز، مثال: استلمها أخوه وعرّف بنفسه">
+        <button class="btn ghost">سلّمت بدون رمز</button>
+      </form>
+      {% if s.status == 'out_for_delivery' %}
+      <form method="post" action="/admin/shipments/{{ s.tracking_number }}/status">
+        <input type="hidden" name="status" value="failed_attempt">
+        <input name="note" maxlength="200" placeholder="ملاحظة للعميل، مثال: ما رد على الجوال">
+        <button class="btn ghost">تعذّر التسليم</button>
+      </form>
+      {% endif %}
+    </details>
+  </li>
+  {% endfor %}
+</ol>
+{% else %}<p class="empty">ما فيه شحنات للتسليم الحين.</p>{% endif %}
+{% endblock %}

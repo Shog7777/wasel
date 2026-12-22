@@ -15,6 +15,12 @@
     <label>كلمة المرور<input type="password" name="password" dir="ltr" autocomplete="current-password" required></label>
     <button class="btn">ادخل</button>
   </form>
+  {% if demo_mode %}
+  <form method="post" action="/admin/demo" class="stack demo-login">
+    <p class="muted small">تبغى تجرب لوحة الموظفين؟ ادخل بحساب تجريبي. البيانات وهمية، والبريد ما ينرسل فعلًا.</p>
+    <button class="btn signal">جرّب لوحة الموظفين</button>
+  </form>
+  {% endif %}
 </main>
 </body>
 </html>

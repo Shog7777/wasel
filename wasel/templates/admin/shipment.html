@@ -6,7 +6,8 @@
     <p class="crumb"><a href="/admin/shipments">الشحنات</a></p>
     <h1><bdi dir="ltr" class="code big">{{ s.tracking_number }}</bdi></h1>
   </div>
-  <a class="btn ghost" href="/track/{{ s.tracking_number }}" target="_blank" rel="noopener">صفحة العميل</a>
+  <div class="actions"><a class="btn ghost" href="/admin/shipments/{{ s.tracking_number }}/label">اطبع الملصق</a>
+  <a class="btn ghost" href="/track/{{ s.tracking_number }}" target="_blank" rel="noopener">صفحة العميل</a></div>
 </header>
 
 <div class="detail">
@@ -19,8 +20,10 @@
       <fieldset class="choices"><legend>انقلها إلى</legend>
         {% for st in next_steps %}<label><input type="radio" name="status" value="{{ st }}" required {% if loop.first %}checked{% endif %}> {{ label(st) }}</label>{% endfor %}
       </fieldset>
+      {% if 'delivered' in next_steps %}<label>رمز التسليم من العميل (لما تختار «تم التسليم»)<input name="pin" inputmode="numeric" maxlength="4" dir="ltr" autocomplete="off"></label>{% endif %}
+      {% if 'at_pickup_point' in next_steps and points %}<label>نقطة الاستلام (لما تختار «جاهزة في نقطة الاستلام»)<select name="point_id">{% for p in points %}<option value="{{ p.id }}" {% if p.id == s.pickup_point_id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></label>{% endif %}
       <label>الموقع<input name="location" placeholder="{{ s.destination_city }}"></label>
-      <label>ملاحظة للعميل (اختيارية)<input name="note"></label>
+      <label>ملاحظة للعميل (اختيارية{% if 'delivered' in next_steps %}، وإذا سلّمت بدون رمز اكتب السبب هنا{% endif %})<input name="note"></label>
       <button class="btn">حدّث الحالة</button>
       <p class="muted small">يوصل العميل بريد بالتحديث على {{ s.customer.email }}.</p>
     </form>
@@ -36,7 +39,14 @@
       <dt>المسار</dt><dd>{{ s.origin_city }} ← {{ s.destination_city }}</dd>
       <dt>المحتوى</dt><dd>{{ s.description or '—' }}، {{ '%g' % s.weight_kg }} كجم</dd>
       <dt>أُنشئت</dt><dd>{{ fmt_dt(s.created_at) }}</dd>
+      <dt>التوصيل</dt><dd>{{ current }}</dd>
+      {% if s.cod_amount %}<dt>تحصيل</dt><dd>{{ '%g' % s.cod_amount }} ريال عند الاستلام</dd>{% endif %}
+      <dt>رمز التسليم</dt><dd class="muted">مع العميل فقط، يشوفه في البريد وصفحة التتبّع</dd>
+      {% if s.proof %}<dt>إثبات التسليم</dt><dd>{{ s.proof }}</dd>{% endif %}
+      {% if s.rating %}<dt>التقييم</dt><dd><span class="stars-read">{{ '★' * s.rating }}<span>{{ '★' * (5 - s.rating) }}</span></span>{% if s.rating_comment %} {{ s.rating_comment }}{% endif %}</dd>{% endif %}
     </dl>
+    {% if changes %}<h3 class="sub" style="margin-top:1rem">طلبات العميل</h3>
+    <ul class="plain small">{% for c in changes %}<li>{{ c.summary }} <span class="muted">({{ {'page': 'من صفحة التتبّع', 'chat': 'عن طريق وكيل الطلبات', 'staff': 'موظف'}[c.source] }}، {{ ago(c.created_at) }})</span></li>{% endfor %}</ul>{% endif %}
   </section>
 
   <section class="panel wide" aria-labelledby="log-t">

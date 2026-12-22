@@ -25,6 +25,13 @@ class Settings:
     status_email_writer: bool = os.getenv("STATUS_EMAIL_WRITER", "0") == "1"
     admin_email: str = os.getenv("ADMIN_EMAIL", "admin@wasel.local")
     admin_password: str = os.getenv("ADMIN_PASSWORD", "change-me")
+    # Demo: fill an empty database with sample data, and show a "try the dashboard" button on the login page.
+    seed_demo: bool = os.getenv("SEED_DEMO", "0") == "1"
+    demo_mode: bool = os.getenv("DEMO_MODE", "0") == "1"
+
+    @property
+    def production(self) -> bool:
+        return self.site_url.startswith("https://")
 
 
 settings = Settings()

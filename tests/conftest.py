@@ -28,6 +28,7 @@ def client(engine, db, monkeypatch):
     from wasel.auth import hash_password
     from wasel.models import Staff
     monkeypatch.setattr(web, "init_db", lambda: None)
+    monkeypatch.setattr(web, "prepare_database", lambda: None)
     Maker = sessionmaker(bind=engine, expire_on_commit=False)
 
     def override():

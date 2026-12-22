@@ -60,4 +60,4 @@ templates = Jinja2Templates(directory=str(__import__("pathlib").Path(__file__).p
 templates.env.globals.update(
     company=settings.company_name, label=statuses.label, STATUSES=statuses.STATUSES, JOURNEY=statuses.JOURNEY,
     journey_step=statuses.journey_step, fmt_dt=fmt_dt, fmt_date=fmt_date, fmt_time=fmt_time, ago=ago,
-    bars=bars, FINAL=statuses.FINAL)
+    bars=bars, FINAL=statuses.FINAL, demo_mode=settings.demo_mode)

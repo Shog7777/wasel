@@ -30,7 +30,9 @@ STAGE = {
     "at_hub": "at a sorting hub near the destination",
     "out_for_delivery": "with the courier for delivery today",
     "failed_attempt": "the courier tried to deliver and could not",
+    "at_pickup_point": "waiting at a pickup point for the customer to collect it",
 }
+COLLECT_DAYS = 4
 STUCK_HOURS = 48
 INVESTIGATE_DAYS = 5
 
@@ -40,7 +42,7 @@ Read "stage": a shipment that was never picked up, or is late and quiet for days
 - notify_delay: it is late but still moving (it had an update in the last 2 days). Tell the customer.
 - reschedule: it is late and you can give a realistic new date. Give new_delivery_in_days (1-7).
 - investigate: no update for %d days or more. Company policy opens an investigation.
-- contact_customer: a delivery attempt failed and the customer must choose a time or place.
+- contact_customer: a delivery attempt failed and the customer must choose a time or place, or the shipment has waited at a pickup point for days and the customer has not collected it.
 - no_action: nothing is needed now.
 Return JSON only: {"action": "...", "new_delivery_in_days": number or null, "reason": "one short Arabic sentence for staff"}""" % INVESTIGATE_DAYS
 
@@ -51,6 +53,9 @@ def candidates(db: Session, at=None) -> list[tuple[Shipment, str]]:
     for s in db.scalars(select(Shipment).where(Shipment.status.not_in(statuses.FINAL))):
         if s.status == "failed_attempt":
             out.append((s, "failed_attempt"))
+        elif s.status == "at_pickup_point":
+            if at - s.updated_at > timedelta(days=COLLECT_DAYS):
+                out.append((s, "not_collected"))
         elif shipments.is_late(s, at):
             out.append((s, "late"))
         elif at - s.updated_at > timedelta(hours=STUCK_HOURS):
@@ -74,7 +79,7 @@ def facts(s: Shipment, why: str, at=None) -> dict:
 
 def by_rule(f: dict) -> dict:
     """What staff would do without the agent. Used when the model's answer can't be read."""
-    if f.get("flag") == "failed_attempt":
+    if f.get("flag") in ("failed_attempt", "not_collected"):
         return {"action": "contact_customer"}
     if f.get("flag") == "stuck" or f.get("hours_since_last_update", 0) >= STUCK_HOURS:
         return {"action": "investigate"}
@@ -113,8 +118,13 @@ def customer_email(s: Shipment, decision: dict, at=None) -> tuple[str, str]:
         "investigate": (f"نتابع شحنتك {s.tracking_number}",
                         f"أهلًا {name}، لاحظنا إن شحنتك ما تحدثت من فترة، وفتحنا طلب متابعة عليها. بنبلغك بالنتيجة أول ما تظهر."),
         "contact_customer": (f"نحتاج موعد تسليم لشحنتك {s.tracking_number}",
-                             f"أهلًا {name}، حاول المندوب يسلّمك الشحنة وما قدر. افتح صفحة التتبّع وكلّم المساعد عشان نرتب لك وقت يناسبك."),
+                             f"أهلًا {name}، حاول المندوب يسلّمك الشحنة وما قدر. افتح صفحة التتبّع واختر موعد أو نقطة استلام تناسبك."),
     }
+    if s.status == "at_pickup_point":
+        templates["contact_customer"] = (
+            f"شحنتك {s.tracking_number} تنتظرك",
+            f"أهلًا {name}، شحنتك جاهزة في {s.pickup_point.name if s.pickup_point else 'نقطة الاستلام'} من أيام. "
+            "استلمها برمز التسليم اللي وصلك قبل ما ترجع للمرسل.")
     if decision["action"] not in templates:
         return "", ""
     subject, text = templates[decision["action"]]

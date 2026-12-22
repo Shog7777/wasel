@@ -21,12 +21,85 @@
       <div class="route-line"><span class="route-fill"></span><span class="truck" aria-hidden="true"></span></div>
       <ol>
         {% for st in JOURNEY %}
-        <li class="{{ 'past' if loop.index0 < step else 'now' if loop.index0 == step else '' }}">{{ label(st) }}</li>
+        <li class="{{ 'past' if loop.index0 < step else 'now' if loop.index0 == step else '' }}">{{ 'في نقطة الاستلام' if st == 'out_for_delivery' and (s.status == 'at_pickup_point' or s.pickup_point_id) else label(st) }}</li>
         {% endfor %}
       </ol>
     </div>
 
     <button type="button" class="ask" data-open-chat data-tracking="{{ s.tracking_number }}">عندك سؤال عن الشحنة؟ اسأل المساعد</button>
+
+    {% if request.query_params.get('msg') %}<p class="flash" role="status">{{ request.query_params.get('msg') }}</p>{% endif %}
+
+    {% if s.status == 'delivered' %}
+    <section class="slip" id="rate" aria-labelledby="rate-t">
+      <h2 id="rate-t">كيف كانت التوصيلة؟</h2>
+      {% if s.rating %}
+      <p class="slip-now">قيّمتها {{ s.rating }} من 5. شكرًا لك، نقرأ كل تقييم.</p>
+      {% else %}
+      <form method="post" action="/track/{{ s.tracking_number }}/rate" class="stack">
+        <fieldset class="stars"><legend class="sr">عدد النجوم</legend>
+          {% for n in [1, 2, 3, 4, 5] %}<input type="radio" name="stars" value="{{ n }}" id="star{{ n }}" required><label for="star{{ n }}" title="{{ n }} من 5"><span class="sr">{{ n }} من 5</span></label>{% endfor %}
+        </fieldset>
+        <label>تبغى تقول شي؟ (اختياري)<textarea name="comment" rows="2" maxlength="1000"></textarea></label>
+        <button class="btn">أرسل التقييم</button>
+      </form>
+      {% endif %}
+    </section>
+    {% elif s.status != 'returned' %}
+    <section class="slip" id="options" aria-labelledby="opt-t">
+      <h2 id="opt-t">التوصيل</h2>
+      <p class="slip-now">{{ current }}.</p>
+      {% if verified and show_pin %}
+      <div class="pin"><span>رمز التسليم</span><bdi dir="ltr">{{ s.pin }}</bdi><small>عطه للمندوب{% if s.status == 'at_pickup_point' %} أو أدخله في نقطة الاستلام{% endif %} وقت الاستلام بس.</small></div>
+      {% endif %}
+      {% if why_not and not show_pin %}<p class="muted">{{ why_not }}</p>
+      {% elif not verified %}
+      <form method="post" action="/track/{{ s.tracking_number }}/verify" class="verify">
+        <label>{% if why_not %}تبغى رمز التسليم؟{% else %}تبغى موعد ثاني أو عنوان ثاني أو تستلمها من نقطة؟{% endif %} اكتب آخر 4 أرقام من جوال المستلم
+          <input name="last4" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off" dir="ltr"></label>
+        <button class="btn">تأكيد</button>
+      </form>
+      {% elif not why_not %}
+      <div class="opt-tabs" role="radiogroup" aria-label="وش تبغى تغيّر؟">
+        <input type="radio" name="opt" id="o-day" checked><label for="o-day">يوم ووقت</label>
+        <input type="radio" name="opt" id="o-addr"><label for="o-addr">عنوان</label>
+        {% if points %}<input type="radio" name="opt" id="o-point"><label for="o-point">نقطة استلام</label>{% endif %}
+
+        <form method="post" action="/track/{{ s.tracking_number }}/change" class="opt opt-day">
+          <input type="hidden" name="kind" value="reschedule">
+          <fieldset class="days"><legend>اليوم</legend>
+            {% for iso, name, slots in days %}<label><input type="radio" name="day" value="{{ iso }}" required {% if 'morning' not in slots %}data-no-morning{% endif %} {% if iso == s.delivery_day %}checked{% endif %}><span>{{ name }}</span></label>{% endfor %}
+          </fieldset>
+          <fieldset class="days slots"><legend>الوقت</legend>
+            {% for key, (name, hours) in {'morning': ('الصباح', '9 ص إلى 12 م'), 'afternoon': ('الظهر', '12 إلى 5 م'), 'evening': ('المساء', '5 إلى 9 م')}.items() %}
+            <label><input type="radio" name="slot" value="{{ key }}" required {% if key == s.delivery_slot %}checked{% endif %}><span>{{ name }}<small>{{ hours }}</small></span></label>{% endfor %}
+          </fieldset>
+          <p class="small muted">السبت نوصل من 2 الظهر، والجمعة ما نوصل.</p>
+          <button class="btn">ثبّت الموعد</button>
+        </form>
+
+        <form method="post" action="/track/{{ s.tracking_number }}/change" class="opt opt-addr stack">
+          <input type="hidden" name="kind" value="address">
+          <label>العنوان الجديد في {{ s.destination_city }}<textarea name="address" rows="2" minlength="10" maxlength="300" required placeholder="الحي، الشارع، رقم المبنى">{{ s.address }}</textarea></label>
+          <p class="small muted">لمدينة ثانية كلّم المساعد ويحوّلك لموظف.</p>
+          <button class="btn">غيّر العنوان</button>
+        </form>
+
+        {% if points %}
+        <form method="post" action="/track/{{ s.tracking_number }}/change" class="opt opt-point">
+          <input type="hidden" name="kind" value="pickup_point">
+          <fieldset class="points"><legend>اختر نقطة في {{ s.destination_city }}</legend>
+            {% for p in points %}<label><input type="radio" name="point_id" value="{{ p.id }}" required {% if p.id == s.pickup_point_id %}checked{% endif %}>
+              <span><strong>{{ p.name }}</strong>{{ p.area }}<small>{{ 'خزانة ذكية' if p.kind == 'locker' else 'متجر شريك' }}، {{ p.hours }}</small></span></label>{% endfor %}
+          </fieldset>
+          <button class="btn">استلمها من هنا</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
+      {% if changes %}<p class="small muted">آخر تغيير: {{ changes[0].summary }}، {{ ago(changes[0].created_at) }}.</p>{% endif %}
+    </section>
+    {% endif %}
   </div>
 
   <div class="side-col">

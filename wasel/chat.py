@@ -5,7 +5,7 @@ status: ai -> waiting (a person was asked for) -> human (staff replied) -> close
 from sqlalchemy.orm import Session
 
 from . import shipments
-from .agents import support
+from .agents import requests, support
 from .models import Conversation, Message, now
 
 GREETING = "أهلًا! أنا مساعد {company}. اسألني عن شحنتك أو عن الأسعار والتوصيل، وإذا احتجت موظف أحوّلك له."
@@ -31,7 +31,8 @@ def hand_off(db: Session, conv: Conversation, reason: str):
         conv.messages.append(Message(role="system", text="تحوّلت المحادثة لموظف خدمة العملاء."))
 
 
-def customer_says(db: Session, conv: Conversation, text: str, answer=support.answer) -> list[Message]:
+def customer_says(db: Session, conv: Conversation, text: str, answer=support.answer,
+                  change_agent=requests.handle) -> list[Message]:
     """Save the customer's message and, while the agent is in charge, its reply. Returns the new messages."""
     text = text.strip()[:2000]
     before = len(conv.messages)
@@ -40,12 +41,22 @@ def customer_says(db: Session, conv: Conversation, text: str, answer=support.ans
     if conv.status == "closed":
         conv.status = "ai"
     if conv.status == "ai":
-        reply = answer(db, history(conv), conv.tracking_number)
-        conv.messages.append(Message(role="ai", text=reply.text))
-        if reply.tracking_number and not conv.tracking_number:
-            conv.tracking_number = reply.tracking_number
-        if reply.handoff:
-            hand_off(db, conv, reply.handoff)
+        past = history(conv)
+        turn = change_agent(db, conv, past) if conv.draft else None
+        if turn is None or turn.passed:
+            # A new question in the middle of a change: answer it on its own, so the unfinished change
+            # earlier in the chat is not read as a reason to call a person.
+            reply = answer(db, past[-1:] if turn else past, conv.tracking_number, changes_by_agent=change_agent is not None)
+            if reply.tracking_number and not conv.tracking_number:
+                conv.tracking_number = reply.tracking_number
+            if reply.route == "requests":
+                turn = change_agent(db, conv, past, reply.tracking_number)
+            else:
+                turn = reply
+        if turn.text:
+            conv.messages.append(Message(role="ai", text=turn.text))
+        if turn.handoff:
+            hand_off(db, conv, turn.handoff)
     db.flush()
     return conv.messages[before:]
 

@@ -16,6 +16,10 @@ def token():
     return secrets.token_urlsafe(24)
 
 
+def pin():
+    return "".join(secrets.choice("0123456789") for _ in range(4))
+
+
 class Customer(Base):
     __tablename__ = "customers"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -43,7 +47,23 @@ class Shipment(Base):
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    # Delivery details the customer can change (see options.py).
+    address: Mapped[str] = mapped_column(String(300), default="")
+    delivery_day: Mapped[str] = mapped_column(String(10), default="")    # YYYY-MM-DD the customer chose
+    delivery_slot: Mapped[str] = mapped_column(String(20), default="")   # morning | afternoon | evening
+    pickup_point_id: Mapped[int | None] = mapped_column(ForeignKey("pickup_points.id"), nullable=True)
+    cod_amount: Mapped[float] = mapped_column(Float, default=0)           # cash on delivery, SAR
+    # Proof of delivery: the customer gives the courier this code.
+    pin: Mapped[str] = mapped_column(String(4), default=pin)
+    proof: Mapped[str] = mapped_column(String(300), default="")
+    rating: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    rating_comment: Mapped[str] = mapped_column(Text, default="")
+    rating_tag: Mapped[str] = mapped_column(String(30), default="")       # set by the feedback agent
+    rating_summary: Mapped[str] = mapped_column(String(300), default="")
+    rating_follow_up: Mapped[bool] = mapped_column(Boolean, default=False)
+    rated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     customer: Mapped[Customer] = relationship(back_populates="shipments")
+    pickup_point: Mapped["PickupPoint | None"] = relationship()
     events: Mapped[list["ShipmentEvent"]] = relationship(
         back_populates="shipment", order_by="ShipmentEvent.created_at", cascade="all, delete-orphan")
 
@@ -77,6 +97,8 @@ class Conversation(Base):
     customer_email: Mapped[str] = mapped_column(String(200), default="")
     tracking_number: Mapped[str] = mapped_column(String(20), default="")
     handoff_reason: Mapped[str] = mapped_column(String(300), default="")
+    draft: Mapped[str] = mapped_column(Text, default="")        # a change the requests agent is collecting, JSON
+    verified: Mapped[str] = mapped_column(String(20), default="")  # tracking number the customer proved is theirs
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=now)
     messages: Mapped[list["Message"]] = relationship(
@@ -129,3 +151,50 @@ class AgentAction(Base):
     status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
     shipment: Mapped[Shipment] = relationship()
+
+
+class PickupPoint(Base):
+    """A locker or partner store where a customer can collect a shipment."""
+    __tablename__ = "pickup_points"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    city: Mapped[str] = mapped_column(String(80), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    kind: Mapped[str] = mapped_column(String(20), default="locker")  # locker | store
+    area: Mapped[str] = mapped_column(String(160), default="")
+    hours: Mapped[str] = mapped_column(String(80), default="")
+
+
+class DeliveryChange(Base):
+    """A change to how a shipment is delivered, made by the customer on the page or through the agent."""
+    __tablename__ = "delivery_changes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    shipment_id: Mapped[int] = mapped_column(ForeignKey("shipments.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))   # reschedule | address | pickup_point
+    summary: Mapped[str] = mapped_column(String(300))
+    source: Mapped[str] = mapped_column(String(10))  # page | chat | staff
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    shipment: Mapped[Shipment] = relationship()
+
+
+class Booking(Base):
+    """A shipment request from the public "send a shipment" page. Staff accept it to create the shipment."""
+    __tablename__ = "bookings"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    sender_name: Mapped[str] = mapped_column(String(120))
+    sender_email: Mapped[str] = mapped_column(String(200))
+    sender_phone: Mapped[str] = mapped_column(String(30))
+    pickup_address: Mapped[str] = mapped_column(String(300))
+    origin_city: Mapped[str] = mapped_column(String(80))
+    receiver_name: Mapped[str] = mapped_column(String(120))
+    receiver_email: Mapped[str] = mapped_column(String(200))
+    receiver_phone: Mapped[str] = mapped_column(String(30))
+    receiver_address: Mapped[str] = mapped_column(String(300))
+    destination_city: Mapped[str] = mapped_column(String(80))
+    description: Mapped[str] = mapped_column(String(200), default="")
+    weight_kg: Mapped[float] = mapped_column(Float)
+    cod_amount: Mapped[float] = mapped_column(Float, default=0)
+    price: Mapped[float] = mapped_column(Float)
+    status: Mapped[str] = mapped_column(String(20), default="new", index=True)  # new | accepted | rejected
+    shipment_id: Mapped[int | None] = mapped_column(ForeignKey("shipments.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    shipment: Mapped[Shipment | None] = relationship()

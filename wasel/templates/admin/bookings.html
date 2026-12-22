@@ -1,0 +1,47 @@
+{% extends "admin/base.html" %}
+{% block title %}طلبات الشحن{% endblock %}
+{% block main %}
+<header class="desk-head"><div>
+  <h1>طلبات الشحن</h1>
+  <p class="muted small">طلبات العملاء من صفحة «أرسل شحنة». لما تقبل الطلب تنشأ الشحنة، ويوصل المرسل والمستلم رقم التتبّع.</p>
+</div></header>
+<nav class="tabs" aria-label="الطلبات">
+  <a href="/admin/bookings" {% if show == 'new' %}aria-current="page"{% endif %}>جديدة</a>
+  <a href="/admin/bookings?show=done" {% if show != 'new' %}aria-current="page"{% endif %}>السابقة</a>
+</nav>
+{% if rows %}
+<div class="proposals">
+  {% for b in rows %}
+  <article class="panel booking">
+    <div>
+      <h3>من {{ b.origin_city }}</h3>
+      <p><strong>{{ b.sender_name }}</strong></p>
+      <p dir="ltr" class="small">{{ b.sender_phone }} · {{ b.sender_email }}</p>
+      <p class="small muted">{{ b.pickup_address }}</p>
+    </div>
+    <div>
+      <h3>إلى {{ b.destination_city }}</h3>
+      <p><strong>{{ b.receiver_name }}</strong></p>
+      <p dir="ltr" class="small">{{ b.receiver_phone }} · {{ b.receiver_email }}</p>
+      <p class="small muted">{{ b.receiver_address }}</p>
+    </div>
+    <div class="actions">
+      <p><strong>{{ '%g' % b.price }} ريال</strong><span class="muted small">، {{ '%g' % b.weight_kg }} كجم{% if b.description %}، {{ b.description }}{% endif %}</span></p>
+      {% if b.cod_amount %}<p><span class="cod">دفع عند الاستلام {{ '%g' % b.cod_amount }} ريال</span></p>{% endif %}
+      <p class="small muted">طلب رقم {{ b.id }}، {{ ago(b.created_at) }}</p>
+      {% if b.status == 'new' %}
+      <form method="post" action="/admin/bookings/{{ b.id }}/accept" class="actions">
+        <button class="btn">اقبل وأنشئ الشحنة</button>
+        <button class="btn ghost" formaction="/admin/bookings/{{ b.id }}/reject">ارفض</button>
+      </form>
+      {% elif b.shipment %}
+      <p><a href="/admin/shipments/{{ b.shipment.tracking_number }}"><bdi dir="ltr" class="code">{{ b.shipment.tracking_number }}</bdi></a></p>
+      {% else %}<p class="muted small">مرفوض</p>{% endif %}
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<p class="empty">{% if show == 'new' %}ما فيه طلبات جديدة. الطلبات توصل من صفحة <a href="/ship" target="_blank">أرسل شحنة</a>.{% else %}ما فيه طلبات سابقة.{% endif %}</p>
+{% endif %}
+{% endblock %}

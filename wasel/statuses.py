@@ -7,6 +7,7 @@ STATUSES = {
     "in_transit": ("في الطريق", "In transit"),
     "at_hub": ("في مركز الفرز", "At sorting hub"),
     "out_for_delivery": ("خرجت للتوصيل", "Out for delivery"),
+    "at_pickup_point": ("جاهزة في نقطة الاستلام", "Ready at pickup point"),
     "delivered": ("تم التسليم", "Delivered"),
     "failed_attempt": ("تعذّر التسليم", "Delivery attempt failed"),
     "returned": ("أُعيدت للمرسل", "Returned to sender"),
@@ -15,10 +16,11 @@ STATUSES = {
 NEXT = {
     "created": ["picked_up"],
     "picked_up": ["in_transit"],
-    "in_transit": ["at_hub", "out_for_delivery"],
-    "at_hub": ["in_transit", "out_for_delivery"],
+    "in_transit": ["at_hub", "out_for_delivery", "at_pickup_point"],
+    "at_hub": ["in_transit", "out_for_delivery", "at_pickup_point"],
     "out_for_delivery": ["delivered", "failed_attempt"],
-    "failed_attempt": ["out_for_delivery", "returned"],
+    "at_pickup_point": ["delivered", "returned"],
+    "failed_attempt": ["out_for_delivery", "at_pickup_point", "returned"],
     "delivered": [],
     "returned": [],
 }
@@ -39,7 +41,7 @@ def can_move(old: str, new: str) -> bool:
 
 
 def is_late(status: str, expected: datetime, now: datetime) -> bool:
-    return status not in FINAL and now > expected
+    return status not in FINAL and status != "at_pickup_point" and now > expected
 
 
 def journey_step(status: str) -> int:
@@ -48,6 +50,6 @@ def journey_step(status: str) -> int:
         return JOURNEY.index("in_transit")
     if status == "failed_attempt":
         return JOURNEY.index("out_for_delivery")
-    if status == "returned":
+    if status in ("returned", "at_pickup_point"):
         return JOURNEY.index("out_for_delivery")
     return JOURNEY.index(status) if status in JOURNEY else 0

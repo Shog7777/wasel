@@ -1,0 +1,36 @@
+{% extends "admin/base.html" %}
+{% block title %}التقييمات{% endblock %}
+{% block main %}
+<header class="desk-head">
+  <div>
+    <h1>التقييمات</h1>
+    <p class="muted small">العملاء يقيّمون بعد التسليم. وكيل التقييمات يقرأ التقييمات المنخفضة والتعليقات، ويحدد السبب، ويعلّم اللي تحتاج متابعة. تقييم نجمة أو نجمتين يحتاج متابعة دايمًا.</p>
+  </div>
+  {% if unread %}<form method="post" action="/admin/ratings/review"><button class="btn signal">حلّل الجديدة ({{ unread }})</button></form>{% endif %}
+</header>
+<div class="kpis">
+  <div><strong>{{ avg if avg is not none else '—' }}</strong><span>متوسط التقييم من 5</span></div>
+  <div><strong>{{ n }}</strong><span>تقييم</span></div>
+  {% for t, c in tags.most_common(3) %}<div><strong>{{ c }}</strong><span>{{ TAGS[t] }}</span></div>{% endfor %}
+</div>
+<nav class="tabs" aria-label="التقييمات">
+  <a href="/admin/ratings" {% if show == 'follow' %}aria-current="page"{% endif %}>تحتاج متابعة</a>
+  <a href="/admin/ratings?show=all" {% if show != 'follow' %}aria-current="page"{% endif %}>كل التقييمات</a>
+</nav>
+{% if rows %}
+<div class="table-wrap"><table class="table">
+  <thead><tr><th>الشحنة</th><th>التقييم</th><th>السبب</th><th>ملخص الوكيل وتعليق العميل</th><th></th></tr></thead>
+  <tbody>
+  {% for s in rows %}
+  <tr>
+    <td><a href="/admin/shipments/{{ s.tracking_number }}"><bdi dir="ltr" class="code">{{ s.tracking_number }}</bdi></a><br><span class="small muted">{{ s.customer.name }}</span></td>
+    <td><span class="stars-read" aria-label="{{ s.rating }} من 5">{{ '★' * s.rating }}<span>{{ '★' * (5 - s.rating) }}</span></span></td>
+    <td>{% if s.rating_tag %}<span class="tag tag-{{ s.rating_tag }}">{{ TAGS[s.rating_tag] }}</span>{% elif s.rating <= 3 or s.rating_comment %}<span class="muted small">ما تحلل</span>{% else %}<span class="muted small">—</span>{% endif %}</td>
+    <td>{% if s.rating_summary %}<strong class="small">{{ s.rating_summary }}</strong><br>{% endif %}<span class="small muted">{{ s.rating_comment or 'بدون تعليق' }}</span></td>
+    <td>{% if s.rating_follow_up %}<form method="post" action="/admin/ratings/{{ s.tracking_number }}/done"><button class="btn ghost">تمت المتابعة</button></form>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="empty">{% if show == 'follow' %}ما فيه تقييمات تحتاج متابعة.{% else %}ما فيه تقييمات للحين.{% endif %}</p>{% endif %}
+{% endblock %}

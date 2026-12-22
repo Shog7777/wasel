@@ -101,7 +101,7 @@ def test_policy_search_finds_the_right_section():
 # ---------- conversations ----------
 
 def fake_answer(handoff=""):
-    return lambda db, history, hint: support.Reply(text="رد", handoff=handoff)
+    return lambda db, history, hint, **kw: support.Reply(text="رد", handoff=handoff)
 
 
 def test_chat_moves_from_agent_to_person_and_back(db):
@@ -112,7 +112,7 @@ def test_chat_moves_from_agent_to_person_and_back(db):
     new = chat.customer_says(db, conv, "ابغا موظف", answer=fake_answer("طلب موظف"))
     assert conv.status == "waiting" and [m.role for m in new] == ["customer", "ai", "system"]
     called = []
-    chat.customer_says(db, conv, "هلا؟", answer=lambda *a: called.append(1))
+    chat.customer_says(db, conv, "هلا؟", answer=lambda *a, **k: called.append(1))
     assert not called, "the agent must stay quiet once a person is asked for"
     chat.staff_says(db, conv, "هلا، معك سارة")
     assert conv.status == "human"

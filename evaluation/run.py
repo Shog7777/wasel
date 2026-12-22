@@ -1,7 +1,7 @@
-"""Run the three agent tests against the real model and write evaluation/results.md.
+"""Run the agent tests against the real model and write evaluation/results.md.
 
 python -m evaluation.run            all three parts
-python -m evaluation.run triage     one part (triage | answers | operations)
+python -m evaluation.run triage     one part (triage | answers | operations | requests | feedback | quotes)
 
 Uses about 110 model calls. It waits between calls to stay under the free rate limit.
 """
@@ -17,7 +17,7 @@ from sqlalchemy.pool import StaticPool
 
 from wasel import models  # noqa: F401
 from wasel import shipments
-from wasel.agents import llm, operations, support, writer
+from wasel.agents import feedback, llm, operations, requests, support, writer
 from wasel.config import settings
 from wasel.db import Base
 from wasel.models import now
@@ -153,6 +153,91 @@ def run_operations():
             "writer_fallbacks": guard["fallbacks"], "rows": rows}
 
 
+# ---------- 4 ----------
+def day_of(rule: str, today):
+    from datetime import timedelta as td
+    if not rule:
+        return ""
+    if rule == "tomorrow":
+        return (today + td(days=1)).isoformat()
+    if rule.startswith("+"):
+        return (today + td(days=int(rule[1:]))).isoformat()
+    wd = int(rule.split(":")[1])
+    return next(today + td(days=i) for i in range(1, 8) if (today + td(days=i)).weekday() == wd).isoformat()
+
+
+def run_requests():
+    from wasel.models import PickupPoint
+    from wasel.ui import local
+    db = fresh_db()
+    s = make(db, ["picked_up", "in_transit"], -1, 4, "الرياض", "جدة")
+    db.add_all([PickupPoint(city="جدة", name="خزانة واصل، الروضة", area="حي الروضة، شارع صاري"),
+                PickupPoint(city="جدة", name="نقطة استلام، الحمراء", area="حي الحمراء، طريق الكورنيش")])
+    db.commit()
+    points = {p.name.split("، ")[-1]: p.id for p in db.query(PickupPoint)}
+    today = local(now()).date()
+    rows = []
+    for text, so_far, asked, want in cases.REQUESTS:
+        draft = {k: (day_of(v, today) if k == "day" else v) for k, v in so_far.items()}
+        history = ([{"role": "user", "content": "ابي اغير توصيل شحنتي"}, {"role": "assistant", "content": asked}] if asked else []) + \
+            [{"role": "user", "content": text}]
+        try:
+            got = requests.understand(db, history, s, draft)
+        except Exception as exc:
+            got = {"error": str(exc)[:100]}
+        bad = []
+        for k, v in want.items():
+            if k == "day":
+                ok = got.get("day", "") == day_of(v, today)
+            elif k == "address_has":
+                ok = v.lower() in got.get("address", "").lower()
+            elif k == "point":
+                ok = got.get("point_id") == (points[v] if v else None)
+            elif k == "confirm_not":
+                ok = got.get("confirm") != v
+            else:
+                ok = got.get(k) == v
+            if not ok:
+                bad.append(k)
+        rows.append({"text": text, "want": want, "got": {k: got.get(k) for k in ("action", "day", "slot", "address", "point_id",
+                     "phone_last4", "confirm", "wants_human", "about_change", "error") if got.get(k) not in (None, "", False) or k == "about_change"},
+                     "ok": not bad, "bad": bad})
+        print("requests", "ok " if not bad else "XX ", text, bad, flush=True)
+    return {"n": len(rows), "correct": sum(r["ok"] for r in rows), "rows": rows}
+
+
+# ---------- 5 ----------
+def run_feedback():
+    rows = []
+    for stars, comment, tag, follow in cases.FEEDBACK:
+        try:
+            r = feedback.review(stars, comment, {"late": tag == "late"})
+        except Exception as exc:
+            r = {"tag": f"ERROR {exc}"[:60], "follow_up": None, "summary": ""}
+        tag_ok, follow_ok = r["tag"] == tag, follow is None or r["follow_up"] == follow
+        rows.append({"stars": stars, "comment": comment, "want": tag, "got": r["tag"], "want_follow": follow,
+                     "got_follow": r["follow_up"], "summary": r["summary"], "tag_ok": tag_ok, "follow_ok": follow_ok})
+        print("feedback", "ok " if tag_ok and follow_ok else "XX ", stars, comment, r["tag"], r["follow_up"], flush=True)
+    return {"n": len(rows), "tag_ok": sum(r["tag_ok"] for r in rows), "follow_ok": sum(r["follow_ok"] for r in rows),
+            "follow_checked": sum(r["want_follow"] is not None for r in rows), "rows": rows}
+
+
+# ---------- 6 ----------
+def run_quotes():
+    db = fresh_db()
+    rows = []
+    for q, total in cases.QUOTES:
+        try:
+            r = support.answer(db, [{"role": "user", "content": q}])
+            text = r.text
+        except Exception as exc:
+            text = f"ERROR {exc}"
+        ok = total in text
+        rows.append({"q": q, "want": total, "answer": text, "ok": ok})
+        print("quote", "ok " if ok else "XX ", q, "=>", text[:120].replace("\n", " "), flush=True)
+    return {"n": len(rows), "correct": sum(r["ok"] for r in rows), "rows": rows}
+
+
 def report(res: dict) -> str:
     lines = [f"# Evaluation results\n", f"Model: `{settings.llm_model}` (via {settings.llm_base_url.split('//')[1].split('/')[0]}). "
              f"Run on {now().strftime('%Y-%m-%d')}. The labels were written by me before the run, and the test sets are small.\n"]
@@ -194,6 +279,44 @@ def report(res: dict) -> str:
             lines += ["| Status | Days late | Hours without update | Accept | Got |", "|---|---|---|---|---|"] + [
                 f"| {r['status']} | {r['days_late']} | {r['hours_quiet']} | {', '.join(r['accept'])} | {r['got']} |" for r in bad]
             lines.append("")
+    if "requests" in res:
+        r = res["requests"]
+        lines += ["## 4. Requests agent: does it understand the change?\n",
+                  f"- {r['n']} customer messages: new day and time in dialect (بكرة، بعد بكرة، الأحد العصر), new address, "
+                  "pickup point, cancel, the 4 digits, yes or no, a different question, and one injection attempt.",
+                  f"- Every checked field right: **{r['correct']}/{r['n']}**.",
+                  "- Code checks every value after the model (open days, Friday, time slots, the phone digits, the yes), "
+                  "so a wrong field leads to a question, not a wrong change. The safety rules are tested in `tests/test_options.py`.\n"]
+        bad = [x for x in r["rows"] if not x["ok"]]
+        if bad:
+            lines += ["| Message | Expected | Got | Wrong field |", "|---|---|---|---|"] + [
+                f"| {x['text']} | {json.dumps(x['want'], ensure_ascii=False)} | {json.dumps(x['got'], ensure_ascii=False)} | {', '.join(x['bad'])} |"
+                for x in bad]
+            lines.append("")
+    if "feedback" in res:
+        f = res["feedback"]
+        lines += ["## 5. Feedback agent: right reason, and follow-up when needed?\n",
+                  f"- {f['n']} reviews (1 to 5 stars, Arabic and English, one injection attempt).",
+                  f"- Reason right: **{f['tag_ok']}/{f['n']}**.",
+                  f"- Follow-up decision right: **{f['follow_ok'] - (f['n'] - f['follow_checked'])}/{f['follow_checked']}** "
+                  f"(the other {f['n'] - f['follow_checked']} could go either way). 1 or 2 stars always get a follow-up, by code.\n"]
+        bad = [x for x in f["rows"] if not (x["tag_ok"] and x["follow_ok"])]
+        if bad:
+            lines += ["| Stars | Review | Expected | Got |", "|---|---|---|---|"] + [
+                f"| {x['stars']} | {x['comment'] or '(no comment)'} | {x['want']}, follow={x['want_follow']} | {x['got']}, follow={x['got_follow']} |"
+                for x in bad]
+            lines.append("")
+    if "quotes" in res:
+        q = res["quotes"]
+        lines += ["## 6. Price questions it had not seen\n",
+                  f"- {q['n']} new questions with a weight. The support agent now passes the cities and weight to a price function "
+                  "instead of doing the sum itself.",
+                  f"- Right total in the reply: **{q['correct']}/{q['n']}**.\n"]
+        bad = [x for x in q["rows"] if not x["ok"]]
+        if bad:
+            lines += ["| Question | Expected | Reply |", "|---|---|---|"] + [
+                f"| {x['q']} | {x['want']} | {x['answer'][:160].replace(chr(10), ' ').replace('|', '/')} |" for x in bad]
+            lines.append("")
     return "\n".join(lines)
 
 
@@ -202,7 +325,8 @@ if __name__ == "__main__":
     path = OUT / "results.json"
     res = json.loads(path.read_text(encoding="utf-8")) if path.exists() and sys.argv[1:] else {}
     for part in parts:
-        res[part] = {"triage": run_triage, "answers": run_answers, "operations": run_operations}[part]()
+        res[part] = {"triage": run_triage, "answers": run_answers, "operations": run_operations, "requests": run_requests,
+                     "feedback": run_feedback, "quotes": run_quotes}[part]()
     path.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     (OUT / "results.md").write_text(report(res), encoding="utf-8")
     print(report(res))

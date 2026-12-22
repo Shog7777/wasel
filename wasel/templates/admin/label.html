@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>{% include "_head.html" %}<title>ملصق {{ s.tracking_number }}</title></head>
+<body class="label-page">
+<p class="noprint"><button class="btn" onclick="print()">اطبع الملصق</button> <a class="btn ghost" href="/admin/shipments/{{ s.tracking_number }}">رجوع</a></p>
+<div class="label">
+  <div class="row"><strong>{{ company }}</strong><span>{{ fmt_date(s.created_at) }}</span></div>
+  <div><small>إلى</small><span class="big">{{ s.destination_city }}</span><br>
+    <strong>{{ s.customer.name }}</strong> <span dir="ltr">{{ s.customer.phone }}</span><br>{{ current }}</div>
+  <div class="row"><span><small>من</small>{{ s.origin_city }}</span><span><small>الوزن</small>{{ '%g' % s.weight_kg }} كجم</span>
+    <span><small>تحصيل</small>{{ ('%g ريال' % s.cod_amount) if s.cod_amount else 'لا' }}</span></div>
+  <div><div class="wb-bars" aria-hidden="true">{% for x, w in bars(s.tracking_number) %}<i style="inset-inline-start:{{ x }}%;width:{{ w }}%"></i>{% endfor %}</div>
+    <p class="big code" dir="ltr" style="text-align:center;margin:2mm 0 0">{{ s.tracking_number }}</p></div>
+</div>
+</body></html>

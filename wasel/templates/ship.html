@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}أرسل شحنة: {{ company }}{% endblock %}
+{% block main %}
+<section class="ship">
+  <div>
+    <h1>أرسل شحنة</h1>
+    <p class="ship-lead">اكتب بيانات الشحنة وتشوف السعر فورًا. نراجع الطلب ونرسل لك رقم التتبّع، والمندوب يمر يستلمها من عنوانك.</p>
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    <form method="post" action="/ship" id="ship-form">
+      <fieldset><legend>الشحنة</legend>
+        <label>من<select name="origin" required>{% for c in cities %}<option {% if c == form.origin %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+        <label>إلى<select name="destination" required>{% for c in cities %}<option {% if c == form.destination or (not form.destination and loop.index == 2) %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+        <label>الوزن (كجم)<input name="weight" type="number" step="0.1" min="0.1" max="30" required value="{{ form.weight or 1 }}" inputmode="decimal"></label>
+        <label>الدفع عند الاستلام (ريال، اختياري)<input name="cod_amount" type="number" step="1" min="0" max="10000" value="{{ form.cod_amount if form.cod_amount is defined else '' }}" inputmode="numeric" placeholder="0"></label>
+        <label class="span">المحتوى<input name="description" maxlength="200" value="{{ form.description or '' }}" placeholder="مثال: ملابس، كتب"></label>
+      </fieldset>
+      <fieldset><legend>المرسل</legend>
+        <label>الاسم<input name="sender_name" required maxlength="120" value="{{ form.sender_name or '' }}" autocomplete="name"></label>
+        <label>الجوال<input name="sender_phone" required maxlength="20" value="{{ form.sender_phone or '' }}" dir="ltr" inputmode="tel" autocomplete="tel"></label>
+        <label class="span">البريد<input name="sender_email" type="email" required maxlength="200" value="{{ form.sender_email or '' }}" dir="ltr" autocomplete="email"></label>
+        <label class="span">عنوان الاستلام<input name="pickup_address" required minlength="10" maxlength="300" value="{{ form.pickup_address or '' }}" placeholder="الحي، الشارع، رقم المبنى"></label>
+      </fieldset>
+      <fieldset><legend>المستلم</legend>
+        <label>الاسم<input name="receiver_name" required maxlength="120" value="{{ form.receiver_name or '' }}"></label>
+        <label>الجوال<input name="receiver_phone" required maxlength="20" value="{{ form.receiver_phone or '' }}" dir="ltr" inputmode="tel"></label>
+        <label class="span">البريد<input name="receiver_email" type="email" required maxlength="200" value="{{ form.receiver_email or '' }}" dir="ltr"></label>
+        <label class="span">عنوان التوصيل<input name="receiver_address" required minlength="10" maxlength="300" value="{{ form.receiver_address or '' }}" placeholder="الحي، الشارع، رقم المبنى"></label>
+      </fieldset>
+      <button class="btn signal">أرسل الطلب</button>
+      <p class="small muted">الدفع مع المندوب وقت الاستلام. ما نشحن المواد القابلة للاشتعال والبطاريات المنفصلة والأسلحة.</p>
+    </form>
+  </div>
+  <aside class="quote" aria-live="polite">
+    <article class="waybill shown">
+      <div class="wb-top"><span class="wb-title">السعر</span></div>
+      <div class="wb-cities">
+        <div><span class="wb-label">من</span><strong id="q-from">{{ q.from if q else '—' }}</strong></div>
+        <svg class="wb-arrow" viewBox="0 0 60 12" aria-hidden="true"><path d="M58 6H4m0 0 6-5M4 6l6 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <div><span class="wb-label">إلى</span><strong id="q-to">{{ q.to if q else '—' }}</strong></div>
+      </div>
+      <ul class="q-lines" id="q-lines">{% if q %}{% for t, v in q.lines %}<li><span>{{ t }}</span><span>{{ v }} ريال</span></li>{% endfor %}{% endif %}</ul>
+      <div class="q-total"><span>الإجمالي شامل الضريبة</span><strong><span id="q-price">{{ q.price if q else '—' }}</span> <small>ريال</small></strong></div>
+      <p class="q-days">مدة التوصيل: <span id="q-days">{{ q.days if q else '—' }}</span></p>
+    </article>
+  </aside>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const f = document.getElementById("ship-form"), $ = id => document.getElementById(id);
+  let timer;
+  async function update() {
+    const body = { origin: f.origin.value, destination: f.destination.value, weight_kg: parseFloat(f.weight.value || "0"),
+                   cod: parseFloat(f.cod_amount.value || "0") > 0 };
+    try {
+      const r = await fetch("/api/quote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const d = await r.json();
+      $("q-from").textContent = body.origin; $("q-to").textContent = body.destination;
+      if (!r.ok) { $("q-lines").innerHTML = ""; $("q-price").textContent = "—"; $("q-days").textContent = d.error || "—"; return; }
+      $("q-lines").replaceChildren(...d.lines.map(([t, v]) => { const li = document.createElement("li");
+        li.innerHTML = "<span></span><span></span>"; li.children[0].textContent = t; li.children[1].textContent = v + " ريال"; return li; }));
+      $("q-price").textContent = d.price; $("q-days").textContent = d.days;
+    } catch {}
+  }
+  ["origin", "destination", "weight", "cod_amount"].forEach(n => f[n].addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(update, 250); }));
+  update();
+})();
+</script>
+{% endblock %}

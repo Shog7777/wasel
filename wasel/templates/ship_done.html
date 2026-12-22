@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}وصلنا طلبك: {{ company }}{% endblock %}
+{% block main %}
+<section class="done-card">
+  <h1>وصلنا طلبك</h1>
+  <p class="ship-lead">رقم الطلب {{ b.id }}. السعر {{ '%g' % b.price }} ريال، ومدة التوصيل {{ q.days }}. أرسلنا التفاصيل على {{ b.sender_email }}، وبعد ما نراجع الطلب يوصلك رقم التتبّع والمندوب يمر يستلمها من عنوانك.</p>
+  <p><a class="btn ghost" href="/">ارجع للرئيسية</a></p>
+</section>
+{% endblock %}

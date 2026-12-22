@@ -9,6 +9,9 @@ class Base(DeclarativeBase):
 
 
 def make_engine(url: str):
+    if url.startswith(("postgres://", "postgresql://")):  # hosted Postgres (Neon, Render...): use the psycopg driver
+        url = "postgresql+psycopg://" + url.split("://", 1)[1]
+        return create_engine(url, pool_pre_ping=True, pool_recycle=300, pool_size=5, max_overflow=5)
     args = {"check_same_thread": False} if url.startswith("sqlite") else {}
     if url.startswith("sqlite:///") and not url.startswith("sqlite:///:memory:"):
         import os
