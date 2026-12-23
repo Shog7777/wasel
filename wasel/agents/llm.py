@@ -1,10 +1,13 @@
-import time
 """One OpenAI-compatible client for every agent (Groq, Gemini, Ollama, OpenAI...)."""
+import logging
+import time
 from functools import lru_cache
 
 from openai import OpenAI
 
 from ..config import settings
+
+log = logging.getLogger("uvicorn.error")
 
 
 class LLMUnavailable(RuntimeError):
@@ -34,4 +37,5 @@ def chat(messages, tools=None, temperature=0.2, json_mode=False, model=None):
             if busy and attempt == 0:  # the provider was busy for a moment: one more try
                 time.sleep(2)
                 continue
+            log.warning("LLM call failed (%s): %s", kwargs["model"], str(exc)[:300])
             raise LLMUnavailable(str(exc)[:200]) from exc
