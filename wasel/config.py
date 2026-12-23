@@ -13,7 +13,8 @@ class Settings:
     secret_key: str = os.getenv("SECRET_KEY", "dev-secret")
     database_url: str = os.getenv("DATABASE_URL", "sqlite:///data/wasel.db")
     llm_base_url: str = os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1")
-    llm_api_key: str = os.getenv("LLM_API_KEY", "")
+    # pasted keys often carry spaces, quotes or the "LLM_API_KEY=" prefix from a .env line
+    llm_api_key: str = os.getenv("LLM_API_KEY", "").strip().strip("\"' ").removeprefix("LLM_API_KEY=").strip("\"' ")
     llm_model: str = os.getenv("LLM_MODEL", "openai/gpt-oss-20b")
     email_backend: str = os.getenv("EMAIL_BACKEND", "outbox")
     smtp_host: str = os.getenv("SMTP_HOST", "")
