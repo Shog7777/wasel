@@ -4,6 +4,8 @@ A shipment tracking platform with five AI agents. Customers track their shipment
 
 **Live demo:** [wasel-qyot.onrender.com](https://wasel-qyot.onrender.com). Sample data; press «جرّب لوحة الموظفين» on the staff login to see the dashboard. No real emails are sent. The first visit after a quiet spell takes about a minute while the free server wakes up.
 
+**Demo video:** [docs/wasel-demo.mp4](docs/wasel-demo.mp4) (4:25, recorded on the live site): tracking, a price question, rescheduling with phone check, the delivery PIN, a new booking, staff approval, rating, the operations agent's suggestions, handoff to a person, and the email log.
+
 It is a generic product, not built for one company: the company name, policies and email settings live in `.env` and `data/policies/`.
 
 ![Tracking page](docs/tracking.png)
@@ -123,7 +125,7 @@ On an `https://` `SITE_URL` the app refuses to start with the example `SECRET_KE
 
 ## Deploy (free)
 
-`render.yaml` deploys the site on Render's free plan; the data lives in a free Postgres on [Neon](https://neon.tech). Set `DATABASE_URL`, `SITE_URL`, `LLM_API_KEY` and `ADMIN_PASSWORD` in Render. The live demo runs this way, with Groq (`openai/gpt-oss-20b`) as the model. A `Dockerfile` is included for other hosts. The free Render plan sleeps after 15 minutes without visitors, so the first visit after that takes about a minute.
+`render.yaml` deploys the site on Render's free plan; the data lives in a free Postgres on [Neon](https://neon.tech). Set `DATABASE_URL`, `SITE_URL`, `LLM_API_KEY` and `ADMIN_PASSWORD` in Render. The live demo runs this way, with Gemini (`gemini-3.5-flash-lite`) as the model; it ran on Groq at first, until the 100-requests-a-day free limit ran out. A `Dockerfile` is included for other hosts. The free Render plan sleeps after 15 minutes without visitors, so the first visit after that takes about a minute.
 
 ## Screenshots
 
